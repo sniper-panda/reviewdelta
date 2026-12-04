@@ -143,3 +143,54 @@ def test_pr_changes_during_scan_rolls_back(repo):
 def test_explicit_rebaseline(repo):
     repo.run()
     assert repo.run(rebaseline=True)['reason'] == 'requested rebaseline'
+
+
+def test_real_analyzers_across_commits(tmp_path, monkeypatch):
+    """Verify recurring, carried and absent real findings."""
+
+    # Initialize the test repository, then restore real analyzers.
+    with monkeypatch.context() as patch:
+        demo = Repo(tmp_path / "repo", patch)
+
+    demo.commit("b.py", "print(other_missing)\n")
+
+    baseline = demo.run()
+
+    assert baseline["mode"] == "baseline"
+    assert baseline["active_count"] == 2
+
+    original = next(
+        f for f in baseline["new"]
+        if f["path"] == "a.py" and f["rule_id"] == "F821"
+    )
+
+    # Shift the original finding without changing its identity.
+    demo.commit(
+        "a.py",
+        "# Additional context\nvalue = 1\nprint(missing)\n",
+    )
+
+    result = demo.run()
+
+    assert result["mode"] == "incremental"
+    assert result["affected_files"] == ["a.py"]
+    assert result["reviewed_files"] == ["a.py"]
+    assert result["new"] == []
+    assert len(result["recurring"]) == 1
+    assert len(result["carried_forward"]) == 1
+
+    recurring = result["recurring"][0]
+
+    assert recurring["fingerprint"] == original["fingerprint"]
+    assert recurring["line_start"] == 3
+    assert result["carried_forward"][0]["path"] == "b.py"
+
+    # Fix the original finding; leave the other file untouched.
+    demo.commit("a.py", "value = 1\nprint(value)\n")
+
+    result = demo.run()
+
+    assert result["active_count"] == 1
+    assert len(result["no_longer_observed"]) == 1
+    assert result["no_longer_observed"][0]["path"] == "a.py"
+    assert result["carried_forward"][0]["path"] == "b.py"
