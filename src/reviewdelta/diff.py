@@ -85,7 +85,7 @@ def collect_changes(
             continue
 
         patch = git(
-            repo, *options, "--unified=0",
+            repo, *options, "--unified=0", "--inter-hunk-context=0",
             ancestor, head_sha, "--", path
         )
 
