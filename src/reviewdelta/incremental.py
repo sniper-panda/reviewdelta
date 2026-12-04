@@ -13,6 +13,7 @@ import subprocess
 from reviewdelta import github
 from reviewdelta.diff import collect_changes, git
 from reviewdelta.static import review_static
+from reviewdelta.policy import read_policy, PolicyError
 
 
 class StateError(RuntimeError):
@@ -32,7 +33,7 @@ def fingerprint(repo, head, finding):
 
 
 def policy_key():
-    return f'v1:ruff={version("ruff")}:bandit={version("bandit")}'
+    return f'v2:ruff={version("ruff")}:bandit={version("bandit")}'
 
 
 def open_state(path):
@@ -70,6 +71,11 @@ def review_incremental(repo, repository, number, state_path, *,
     base, head = github.snapshot(repository, number, request)
     for sha in (base, head):
         git(repo, 'cat-file', '-e', f'{sha}^{{commit}}')
+    try:
+        config = read_policy(repo, base)
+    except PolicyError as exc:
+        raise StateError(f"Invalid review policy: {exc}") from exc
+    policy = f"{policy}:config={config.fingerprint}"
     common = merge_base(repo, base, head)
     db = open_state(state_path)
     try:

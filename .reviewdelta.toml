@@ -1,0 +1,13 @@
+# Static reporting policy. Normal reviews load this from the PR base commit.
+[review]
+minimum_severity = "low"
+
+[analyzers.ruff]
+enabled = true
+
+[analyzers.bandit]
+enabled = true
+
+[[policy.overrides]]
+paths = ["tests/**/*.py"]
+ignore = ["bandit:B101"]

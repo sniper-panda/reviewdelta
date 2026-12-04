@@ -1,0 +1,27 @@
+{
+  "base": "a459c8283b8baa8b4172280137ce6ccb682e2509",
+  "head": "c757ab9e311eff1ad16f7fc43c25fafd9068d27a",
+  "analyzer_versions": {
+    "ruff": "0.17.6",
+    "bandit": "1.9.4"
+  },
+  "candidate_policy": "02d783cdfe8229d43752c2482307a16513176c81adc2438a5293b6987fb1dcb8",
+  "reviewed_files": [
+    "src/reviewdelta/cli.py",
+    "src/reviewdelta/incremental.py",
+    "src/reviewdelta/static.py",
+    "tests/test_incremental.py"
+  ],
+  "skipped": [],
+  "scan_seconds": 1.294,
+  "before": 43,
+  "after": 7,
+  "suppressed": 36,
+  "reduction_percent": 83.72,
+  "suppressed_by_rule": {
+    "bandit:B101": 36
+  },
+  "suppressed_by_reason": {
+    "path_override": 36
+  }
+}

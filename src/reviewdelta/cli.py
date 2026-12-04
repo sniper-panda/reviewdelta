@@ -5,7 +5,7 @@ import subprocess
 from dataclasses import asdict
 from pathlib import Path
 
-from reviewdelta import github, incremental
+from reviewdelta import github, incremental, benchmark
 from reviewdelta.context import add_options, parse_options
 from reviewdelta.diff import collect_changes
 from reviewdelta.static import review_static
@@ -27,7 +27,11 @@ def main() -> None:
             add_options(command)
     github.add_commands(commands)
     incremental.add_commands(commands)
+    benchmark.add_commands(commands)
     args = parser.parse_args()
+    if args.command == 'benchmark':
+        benchmark.handle(args, parser)
+        return
     if args.command == 'pr-incremental':
         incremental.handle(args, parser)
         return
