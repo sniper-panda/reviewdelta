@@ -1,5 +1,7 @@
 
 # ReviewDelta
+[![CI](https://github.com/sniper-panda/reviewdelta/actions/workflows/ci.yml/badge.svg)](https://github.com/sniper-panda/reviewdelta/actions/workflows/ci.yml)
+
 
 An open-source, incremental AI code review agent designed to make
 pull request reviews more accurate, contextual, and actionable.
@@ -17,8 +19,21 @@ and reducing unnecessary review noise.
 
 ## Project Status
 
-Early development. The features described in the roadmap
-are planned and are not yet available.
+
+Early development.
+
+### Implemented
+
+- Git merge-base-aware diff extraction.
+- Changed file identification.
+- Addition and deletion counts.
+- New-side changed line detection.
+- Binary file handling.
+- JSON-based command-line output.
+- Automated unit and Git integration tests.
+
+AI-powered reviews and GitHub review publishing
+are not implemented yet.
 
 ## Design Goals
 
@@ -45,11 +60,55 @@ flowchart TD
     H --> I[Human Feedback]
 ```
 
+
+## Getting Started
+
+### Requirements
+
+- Python 3.11 or higher
+- Git
+
+### Installation
+
+Clone the repository and install ReviewDelta:
+
+```bash
+git clone https://github.com/sniper-panda/reviewdelta.git
+cd reviewdelta
+python -m pip install -e ".[dev]"
+```
+
+### Inspect committed changes
+
+From a Git repository, run:
+
+```bash
+reviewdelta diff --base main --head HEAD
+```
+
+The command returns JSON containing changed file paths,
+addition and deletion counts, and new-side line numbers.
+
+### Run tests
+
+```bash
+python -m pytest -v
+```
+
+### Current Limitations
+
+- Only committed changes are inspected.
+- Renames are represented as deletions and additions.
+- AI-powered review generation is not yet available.
+- Previous review state is not yet persisted.
+```
+
+
 ## Roadmap
 
 ### Phase 1 - Local Review Engine
 
-- [ ] Git diff extraction and parsing
+- [x] Git diff extraction and parsing
 - [ ] Structured review findings
 - [ ] Python static analysis integration
 - [ ] Pluggable LLM provider interface
