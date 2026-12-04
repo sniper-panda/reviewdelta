@@ -35,7 +35,7 @@ Early development — working review engine.
 - GitHub pull request review previews.
 - Human-controlled pending review creation.
 - Read-only automated PR review workflow.
-- 30 automated tests.
+- 50 automated tests.
 
 Live model API calls, authenticated draft creation,
 and automated PR workflow verification are pending.
@@ -135,9 +135,9 @@ python -m pytest -v
 
 ### Phase 4 - Context and Intelligence
 
-- [ ] Repository-aware context retrieval
+- [x] Repository-aware context retrieval
 - [ ] Issue tracker integration
-- [ ] MCP-based context providers
+- [x] MCP-based context providers
 - [ ] Reviewer feedback collection
 - [ ] Review quality evaluation
 
@@ -269,6 +269,84 @@ Failed or stale reviews do not advance the checkpoint.
 - Previously observed findings are not necessarily
   previously published GitHub comments.
 - Absence of a finding does not guarantee a bug was fixed.
+
+## Context-Aware Code Reviews
+
+ReviewDelta optionally enriches LLM review prompts with
+repository documentation and related source files.
+
+Context is retrieved from the committed base revision
+rather than mutable working-tree files.
+
+### Supported Context Sources
+
+- Repository README files.
+- Directory-level AGENTS.md instructions.
+- CONTRIBUTING.md.
+- Architecture documentation.
+- Explicitly selected related source files.
+- MCP text resources.
+
+### Repository Context
+
+```bash
+reviewdelta review \
+  --base main \
+  --head HEAD \
+  --provider mock \
+  --context
+```
+
+Additional source files can be selected using
+the --context-file option.
+
+## Model Context Protocol (MCP)
+
+ReviewDelta supports explicit, read-only MCP resource
+retrieval through the official MCP Python SDK.
+
+### Installation
+
+```bash
+python -m pip install -e ".[dev,static,mcp]"
+```
+
+### Local MCP Demonstration
+
+```bash
+MCP_COMMAND=$(python -c 'import sys,json; print(json.dumps([sys.executable,"-m","reviewdelta.demo_mcp"]))')
+
+reviewdelta review \
+  --base main \
+  --head HEAD \
+  --provider mock \
+  --context \
+  --allow-mcp \
+  --mcp-command-json "$MCP_COMMAND" \
+  --mcp-resource "reviewdelta://guidance"
+```
+
+The mock provider exercises the context pipeline without
+requiring paid model API access.
+
+### Context Security
+
+- Repository context is explicitly enabled.
+- MCP server execution requires explicit authorization.
+- MCP resource URIs are explicitly selected.
+- Context size and request size are bounded.
+- Repository documents and MCP responses are untrusted data.
+- Model-controlled tool execution is not supported.
+- Only trusted MCP server commands should be configured.
+- Remote model providers may receive retrieved context.
+
+### Current Limitations
+
+- MCP resource retrieval only.
+- No autonomous MCP tool execution.
+- No semantic vector search.
+- Jira and Confluence adapters are planned.
+- Live LLM reasoning with retrieved context remains unverified.
 
 ## License
 
