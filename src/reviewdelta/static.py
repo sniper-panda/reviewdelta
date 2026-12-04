@@ -10,6 +10,7 @@ from typing import Any, cast
 
 from reviewdelta.diff import collect_changes, git
 from reviewdelta.models import ReviewFinding, Severity
+from reviewdelta.policy import Policy, PolicyError, read_policy
 
 
 class AnalyzerError(RuntimeError):
@@ -23,6 +24,8 @@ class StaticReport:
     findings: list[ReviewFinding] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    policy_fingerprint: str | None = None
+    suppressed_by_rule: dict[str, int] = field(default_factory=dict)
 
 
 def run_json(tool: str, args: list[str], cwd: Path) -> Any:
@@ -95,12 +98,21 @@ def bandit_findings(file: Path, path: str) -> list[ReviewFinding]:
     return findings
 
 
-def review_static(repo: Path, base: str, head: str, *, paths: set[str] | None = None) -> StaticReport:
+def review_static(repo: Path, base: str, head: str, *, paths: set[str] | None = None,
+                  policy: Policy | None = None) -> StaticReport:
     repo = Path(git(repo, "rev-parse", "--show-toplevel").decode().rstrip("\n"))
     head_sha = git(repo, "rev-parse", "--verify", "--end-of-options",
                    f"{head}^{{commit}}").decode().strip()
     report = StaticReport(head_sha)
-    for change in collect_changes(repo, base, head_sha):
+    base_sha = git(repo, "rev-parse", "--verify", "--end-of-options",
+                   f"{base}^{{commit}}").decode().strip()
+    try:
+        policy = read_policy(repo, base_sha) if policy is None else policy
+    except PolicyError as exc:
+        report.errors.append(f"Invalid review policy: {exc}")
+        return report
+    report.policy_fingerprint = policy.fingerprint
+    for change in collect_changes(repo, base_sha, head_sha):
         if paths is not None and change.path not in paths:
             continue
         if not change.path.endswith(".py"):
@@ -122,11 +134,18 @@ def review_static(repo: Path, base: str, head: str, *, paths: set[str] | None = 
         with TemporaryDirectory(prefix="reviewdelta-") as temp:
             file = Path(temp) / Path(change.path).name
             file.write_bytes(content)
-            for analyze in (ruff_findings, bandit_findings):
+            for name, analyze in (("ruff", ruff_findings), ("bandit", bandit_findings)):
+                if name not in policy.enabled:
+                    continue
                 try:
-                    report.findings.extend(
-                        f for f in analyze(file, change.path) if f.overlaps(changed)
-                    )
+                    for f in analyze(file, change.path):
+                        if not f.overlaps(changed):
+                            continue
+                        if policy.suppression(f) is None:
+                            report.findings.append(f)
+                        else:
+                            key = f"{f.source}:{f.rule_id}"
+                            report.suppressed_by_rule[key] = report.suppressed_by_rule.get(key, 0) + 1
                 except (AnalyzerError, KeyError, TypeError, ValueError) as exc:
                     complete = False
                     # Avoid logging raw tool output or source code.

@@ -35,7 +35,7 @@ Early development — working review engine.
 - GitHub pull request review previews.
 - Human-controlled pending review creation.
 - Read-only automated PR review workflow.
-- 50 automated tests.
+- 66 automated tests.
 
 Live model API calls, authenticated draft creation,
 and automated PR workflow verification are pending.
@@ -347,6 +347,47 @@ requiring paid model API access.
 - No semantic vector search.
 - Jira and Confluence adapters are planned.
 - Live LLM reasoning with retrieved context remains unverified.
+
+## Configurable Review Policies
+
+ReviewDelta supports repository-specific static analysis
+policies through `.reviewdelta.toml`.
+
+Supported capabilities include:
+
+- Minimum severity thresholds.
+- Analyzer enable/disable settings.
+- Path-specific rule overrides.
+- Strict configuration validation.
+- Policy-aware incremental checkpoint invalidation.
+
+Normal PR reviews retrieve the policy from the committed
+base revision to prevent proposed changes from weakening
+their own review configuration.
+
+## Benchmarks
+
+### Context-Aware Review Noise Reduction
+
+A reproducible benchmark against ReviewDelta's historical
+PR #5 produced the following results:
+
+| Metric | Result |
+|---|---:|
+| Default findings | 43 |
+| Context-aware findings | 7 |
+| Suppressed findings | 36 |
+| Finding volume reduction | 83.72% |
+
+All suppressed findings were Bandit B101 warnings in
+test code. Other findings were retained.
+
+These results apply to the evaluated Git snapshot and
+do not establish a general improvement in precision
+or recall.
+
+See [Benchmark methodology](docs/benchmarks/review-noise.md)
+and [Raw benchmark results](docs/benchmarks/review-noise.json).
 
 ## License
 
