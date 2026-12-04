@@ -109,11 +109,10 @@ python -m pytest -v
 ### Phase 1 - Local Review Engine
 
 - [x] Git diff extraction and parsing
-- [ ] Structured review findings
-- [ ] Python static analysis integration
-- [ ] Pluggable LLM provider interface
-- [ ] Command-line interface
-- [ ] Unit tests
+- [x] Structured review findings
+- [x] Python static analysis integration
+- [x] Command-line interface
+- [x] Unit tests
 
 ### Phase 2 - GitHub Integration
 
