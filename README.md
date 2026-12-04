@@ -128,8 +128,8 @@ python -m pytest -v
 
 ### Phase 3 - Incremental Review
 
-- [ ] Commit-level change tracking
-- [ ] Finding fingerprints
+- [x] Commit-level change tracking
+- [x] Finding fingerprints
 - [ ] Duplicate comment detection
 - [ ] Stale finding identification
 
@@ -219,6 +219,56 @@ automatically, and no LLM API keys are required.
 - Live LLM APIs require separate credentials.
 - No persistent review state or cross-commit deduplication.
 - Evidence validation does not guarantee semantic correctness.
+
+## Incremental Pull Request Reviews
+
+ReviewDelta maintains local SQLite checkpoints to avoid
+re-analyzing unchanged Python files across pull request commits.
+
+### Usage
+
+```bash
+reviewdelta pr-incremental \
+  --repo OWNER/REPOSITORY \
+  --number NUMBER \
+  --state "$(git rev-parse --git-path reviewdelta.sqlite3)"
+```
+
+Fetch the relevant base and head commits before running.
+
+### Review Modes
+
+| Mode | Behaviour |
+|---|---|
+| baseline | Establish a fresh review checkpoint |
+| incremental | Analyze affected Python files |
+| unchanged | Reuse the previous checkpoint |
+
+### Finding Lifecycle
+
+- New: A finding not present in the previous active state.
+- Recurring: A previously observed finding remains present.
+- Carried forward: A finding belongs to an unaffected file.
+- No longer observed: A previous finding is absent from the new analysis.
+
+### State Management
+
+ReviewDelta uses transactional SQLite updates and
+SHA-256 finding fingerprints.
+
+Base changes, rewritten history and analyzer version
+changes trigger a fresh baseline.
+
+Failed or stale reviews do not advance the checkpoint.
+
+### Limitations
+
+- Incremental analysis currently supports static tools only.
+- SQLite state is local to the execution environment.
+- Finding identity is heuristic rather than semantic.
+- Previously observed findings are not necessarily
+  previously published GitHub comments.
+- Absence of a finding does not guarantee a bug was fixed.
 
 ## License
 

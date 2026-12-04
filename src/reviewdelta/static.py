@@ -95,12 +95,14 @@ def bandit_findings(file: Path, path: str) -> list[ReviewFinding]:
     return findings
 
 
-def review_static(repo: Path, base: str, head: str) -> StaticReport:
+def review_static(repo: Path, base: str, head: str, *, paths: set[str] | None = None) -> StaticReport:
     repo = Path(git(repo, "rev-parse", "--show-toplevel").decode().rstrip("\n"))
     head_sha = git(repo, "rev-parse", "--verify", "--end-of-options",
                    f"{head}^{{commit}}").decode().strip()
     report = StaticReport(head_sha)
     for change in collect_changes(repo, base, head_sha):
+        if paths is not None and change.path not in paths:
+            continue
         if not change.path.endswith(".py"):
             continue
         if change.additions is None:
