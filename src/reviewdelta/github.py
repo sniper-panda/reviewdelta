@@ -8,6 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from reviewdelta.diff import git
+from reviewdelta.context import add_options, parse_options
 from reviewdelta.llm import AnthropicProvider, MockProvider, OpenAIProvider, review_hybrid
 from reviewdelta.static import review_static
 
@@ -87,7 +88,7 @@ def anchors(repo, number, request=api):
             if isinstance(item.get('patch'), str) and item.get('status') != 'removed'}
 
 
-def make_preview(worktree, repo, number, provider=None, request=api):
+def make_preview(worktree, repo, number, provider=None, request=api, context=None):
     base, head = snapshot(repo, number, request)
     for sha in (base, head):
         try:
@@ -99,7 +100,8 @@ def make_preview(worktree, repo, number, provider=None, request=api):
         findings, errors, skipped = report.findings, report.errors, report.skipped
         source = 'static'
     else:
-        report = review_hybrid(worktree, base, head, provider)
+        report = (review_hybrid(worktree, base, head, provider, context=context)
+                  if context else review_hybrid(worktree, base, head, provider))
         findings = report.static.findings + report.llm_findings
         errors = report.static.errors + report.llm_errors
         skipped = report.static.skipped + report.llm_skipped
@@ -166,6 +168,7 @@ def add_commands(commands):
     pr.add_argument('--provider', choices=['static','mock','anthropic','openai'], default='static')
     pr.add_argument('--model')
     pr.add_argument('--allow-remote', action='store_true')
+    add_options(pr)
     pr.add_argument('--output', type=Path, help='Save preview JSON (must not already exist)')
     draft = commands.add_parser('pr-draft', help='Create a pending review from an inspected preview')
     draft.add_argument('--preview', required=True, type=Path)
@@ -179,6 +182,7 @@ def handle(args, parser):
                 parser.error('pr-draft requires --confirm after inspecting the preview')
             print(json.dumps(create_draft(json.loads(args.preview.read_text())), indent=2))
             return
+        context = parse_options(args, parser)
         provider = None
         if args.provider == 'mock':
             provider = MockProvider()
@@ -189,7 +193,7 @@ def handle(args, parser):
                 provider = (AnthropicProvider if args.provider == 'anthropic' else OpenAIProvider)(args.model)
             except Exception as exc:
                 raise GitHubError(f'Provider initialization failed ({type(exc).__name__})') from exc
-        preview = make_preview(Path.cwd(), args.repo, args.number, provider)
+        preview = make_preview(Path.cwd(), args.repo, args.number, provider, context=context)
         output = json.dumps(preview, indent=2)
         if args.output:
             with args.output.open('x', encoding='utf-8') as stream:

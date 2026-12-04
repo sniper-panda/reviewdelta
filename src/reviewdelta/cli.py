@@ -6,6 +6,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from reviewdelta import github, incremental
+from reviewdelta.context import add_options, parse_options
 from reviewdelta.diff import collect_changes
 from reviewdelta.static import review_static
 from reviewdelta.llm import AnthropicProvider, MockProvider, OpenAIProvider, review_hybrid
@@ -23,6 +24,7 @@ def main() -> None:
             command.add_argument('--provider', choices=['static', 'mock', 'anthropic', 'openai'], default='static')
             command.add_argument('--model')
             command.add_argument('--allow-remote', action='store_true', help='Allow sending source code to the selected API')
+            add_options(command)
     github.add_commands(commands)
     incremental.add_commands(commands)
     args = parser.parse_args()
@@ -36,6 +38,7 @@ def main() -> None:
         if args.command == 'diff':
             print(json.dumps([asdict(c) for c in collect_changes(Path.cwd(), args.base, args.head)], indent=2))
             return
+        context = parse_options(args, parser)
         if args.provider == 'static':
             report = review_static(Path.cwd(), args.base, args.head)
             print(json.dumps(asdict(report), indent=2))
@@ -53,7 +56,7 @@ def main() -> None:
                 parser.error('install the llm extra: pip install -e ".[llm]"')
             except Exception as exc:
                 parser.exit(2, f'Provider initialization failed ({type(exc).__name__})\n')
-        hybrid = review_hybrid(Path.cwd(), args.base, args.head, provider)
+        hybrid = review_hybrid(Path.cwd(), args.base, args.head, provider, context=context)
         print(json.dumps(asdict(hybrid), indent=2))
         if hybrid.static.errors or hybrid.llm_errors or hybrid.llm_skipped:
             raise SystemExit(2)
