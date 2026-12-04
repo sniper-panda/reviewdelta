@@ -1,5 +1,4 @@
 """Command-line entry point."""
-
 import argparse
 import json
 import subprocess
@@ -8,28 +7,46 @@ from pathlib import Path
 
 from reviewdelta.diff import collect_changes
 from reviewdelta.static import review_static
+from reviewdelta.llm import AnthropicProvider, MockProvider, OpenAIProvider, review_hybrid
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="reviewdelta")
-    commands = parser.add_subparsers(dest="command", required=True)
-    for name, help_text in (
-        ("diff", "Inspect committed changes"),
-        ("review", "Review changed Python lines with static analysis"),
-    ):
+    parser = argparse.ArgumentParser(prog='reviewdelta')
+    commands = parser.add_subparsers(dest='command', required=True)
+    for name, help_text in (('diff', 'Inspect committed changes'),
+                            ('review', 'Review changed Python lines')):
         command = commands.add_parser(name, help=help_text)
-        command.add_argument("--base", default="main")
-        command.add_argument("--head", default="HEAD")
+        command.add_argument('--base', default='main')
+        command.add_argument('--head', default='HEAD')
+        if name == 'review':
+            command.add_argument('--provider', choices=['static', 'mock', 'anthropic', 'openai'], default='static')
+            command.add_argument('--model')
+            command.add_argument('--allow-remote', action='store_true', help='Allow sending source code to the selected API')
     args = parser.parse_args()
-
     try:
-        if args.command == "diff":
-            changes = collect_changes(Path.cwd(), args.base, args.head)
-            print(json.dumps([asdict(change) for change in changes], indent=2))
-        else:
+        if args.command == 'diff':
+            print(json.dumps([asdict(c) for c in collect_changes(Path.cwd(), args.base, args.head)], indent=2))
+            return
+        if args.provider == 'static':
             report = review_static(Path.cwd(), args.base, args.head)
             print(json.dumps(asdict(report), indent=2))
             if report.errors:
                 raise SystemExit(2)
+            return
+        if args.provider == 'mock':
+            provider = MockProvider()
+        else:
+            if not args.allow_remote or not args.model:
+                parser.error('remote review requires --allow-remote and --model')
+            try:
+                provider = (AnthropicProvider if args.provider == 'anthropic' else OpenAIProvider)(args.model)
+            except ImportError:
+                parser.error('install the llm extra: pip install -e ".[llm]"')
+            except Exception as exc:
+                parser.exit(2, f'Provider initialization failed ({type(exc).__name__})\n')
+        hybrid = review_hybrid(Path.cwd(), args.base, args.head, provider)
+        print(json.dumps(asdict(hybrid), indent=2))
+        if hybrid.static.errors or hybrid.llm_errors or hybrid.llm_skipped:
+            raise SystemExit(2)
     except (subprocess.CalledProcessError, OSError) as exc:
-        parser.exit(1, f"Git or file operation failed: {exc}\n")
+        parser.exit(1, f'Git or file operation failed: {type(exc).__name__}\n')
