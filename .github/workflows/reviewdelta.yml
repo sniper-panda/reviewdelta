@@ -1,0 +1,43 @@
+name: ReviewDelta preview
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: reviewdelta-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout base revision (not PR code)
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install reviewer from base revision
+        run: python -m pip install -e '.[static]'
+      - name: Fetch and review exact PR revision
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
+          test "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA"
+          reviewdelta review --base "$BASE_SHA" --head "$HEAD_SHA" --provider static > "$RUNNER_TEMP/reviewdelta.json"
+      - name: Upload preview (no comments are posted)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reviewdelta-preview
+          path: ${{ runner.temp }}/reviewdelta.json
+          if-no-files-found: ignore
+          retention-days: 7

@@ -5,6 +5,7 @@ import subprocess
 from dataclasses import asdict
 from pathlib import Path
 
+from reviewdelta import github
 from reviewdelta.diff import collect_changes
 from reviewdelta.static import review_static
 from reviewdelta.llm import AnthropicProvider, MockProvider, OpenAIProvider, review_hybrid
@@ -22,7 +23,11 @@ def main() -> None:
             command.add_argument('--provider', choices=['static', 'mock', 'anthropic', 'openai'], default='static')
             command.add_argument('--model')
             command.add_argument('--allow-remote', action='store_true', help='Allow sending source code to the selected API')
+    github.add_commands(commands)
     args = parser.parse_args()
+    if args.command in {'pr', 'pr-draft'}:
+        github.handle(args, parser)
+        return
     try:
         if args.command == 'diff':
             print(json.dumps([asdict(c) for c in collect_changes(Path.cwd(), args.base, args.head)], indent=2))

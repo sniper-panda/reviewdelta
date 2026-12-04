@@ -19,21 +19,26 @@ and reducing unnecessary review noise.
 
 ## Project Status
 
-
-Early development.
+Early development — working review engine.
 
 ### Implemented
 
-- Git merge-base-aware diff extraction.
-- Changed file identification.
-- Addition and deletion counts.
-- New-side changed line detection.
-- Binary file handling.
-- JSON-based command-line output.
-- Automated unit and Git integration tests.
+- Merge-base-aware Git diff extraction.
+- Structured review findings.
+- Ruff and Bandit static analysis.
+- Changed-line filtering.
+- Provider-independent LLM review engine.
+- Anthropic and OpenAI API adapters.
+- Offline mock provider.
+- Source evidence and response validation.
+- Token usage tracking and request budgets.
+- GitHub pull request review previews.
+- Human-controlled pending review creation.
+- Read-only automated PR review workflow.
+- 30 automated tests.
 
-AI-powered reviews and GitHub review publishing
-are not implemented yet.
+Live model API calls, authenticated draft creation,
+and automated PR workflow verification are pending.
 
 ## Design Goals
 
@@ -116,10 +121,10 @@ python -m pytest -v
 
 ### Phase 2 - GitHub Integration
 
-- [ ] Pull request ingestion
-- [ ] GitHub Actions integration
-- [ ] Inline review comments
-- [ ] Draft pull request reviews
+- [x] Pull request ingestion
+- [x] GitHub Actions integration
+- [x] Inline review comments
+- [x] Draft pull request reviews
 
 ### Phase 3 - Incremental Review
 
@@ -162,6 +167,58 @@ Ideas, feature suggestions, bug reports, and constructive
 feedback are welcome through GitHub Issues.
 
 Contribution guidelines will be added as the project evolves.
+
+## GitHub Pull Request Reviews
+
+ReviewDelta uses GitHub CLI for authenticated API access.
+
+### Generate a review preview
+
+```bash
+gh auth status
+
+git fetch origin main
+git fetch origin refs/pull/NUMBER/head
+
+reviewdelta pr \
+  --repo OWNER/REPOSITORY \
+  --number NUMBER \
+  --provider static \
+  --output /tmp/reviewdelta-preview.json
+```
+
+The output file must not already exist.
+
+### Create a pending review
+
+After inspecting the generated preview:
+
+```bash
+reviewdelta pr-draft \
+  --preview /tmp/reviewdelta-preview.json \
+  --confirm
+```
+
+A human must inspect and submit the pending review.
+
+### Automated Reviews
+
+GitHub Actions runs static reviews when pull requests
+are opened, reopened or updated.
+
+The workflow uses read-only permissions and the base
+revision's reviewer implementation. Reports are uploaded
+as JSON artifacts. No review comments are posted
+automatically, and no LLM API keys are required.
+
+### Current Limitations
+
+- Python-only analysis.
+- GitHub.com integration.
+- Automated workflow targets public repositories.
+- Live LLM APIs require separate credentials.
+- No persistent review state or cross-commit deduplication.
+- Evidence validation does not guarantee semantic correctness.
 
 ## License
 
